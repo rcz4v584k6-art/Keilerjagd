@@ -44,10 +44,10 @@ section{gap:clamp(6px,1.35vh,15px)}section:before{inset:18% 0 0}
 <div id="panel"><section>
 <div id="mascot"></div><h1 id="title">Keilerjagd</h1>
 <div id="gift">Frohe Weihnachten, PP!</div>
-<p id="info">Wildschweine antippen · Mammuts schonen (−10)<br>90 Sekunden · 6 Schuss · Rechts nachladen<br>Letzte 30 Sekunden · mehr Tiere, Keiler +5 %</p>
+<p id="info">Wildschweine antippen · Mammuts schonen (−10)<br>90 Sekunden · 6 Schuss · Rechts nachladen<br>Letzte 30 Sekunden · mehr Wildschweine und Mammuts</p>
 <div id="levels" role="group" aria-label="Level wählen"><button disabled>Winterwald</button><button disabled>Rote Schlucht</button><button disabled>Gletschertal</button></div>
 <button id="home" hidden>Zur Levelauswahl</button>
-<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.5.1</div>
+<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.5.2</div>
 </section></div></main>
 <footer><div id="rounds"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="gold" id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span id="loadText">Nachladen</span></button></footer>
 <script>
@@ -101,7 +101,7 @@ function makeMammoth(){
  }
  masks.mammoth=c.getImageData(0,0,1600,528).data
 }
-const levels=['Winterwald','Rote Schlucht','Gletschertal'],goals=[1500,2000],records=[best,0,0]
+const levels=['Winterwald','Rote Schlucht','Gletschertal'],goals=[1500,1750],records=[best,0,0]
 let level=0,mammothTimer=4
 for(let i=1;i<3;i++)try{records[i]=Number(localStorage.getItem('keilerBest'+i))||0}catch{}
 function available(i){return i===0||records[i-1]>=goals[i-1]&&available(i-1)}
@@ -201,8 +201,7 @@ function hud(){
  Array.from($('rounds').children).forEach((el,i)=>el.classList.toggle('spent',i>=ammo))
 }
 function add(k,x){
- // Freeze the normal difficulty ramp before applying the final 5% boost.
- let v=(160+Math.random()*95+30*k)*(1+Math.min(60,90-left)*.006)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
+ const v=(160+Math.random()*95+30*k)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
  pigs.push({k,x:x===undefined?(v>0?-.2:1.2):x,v,phase:0})
 }
 function tick(dt){
@@ -213,7 +212,7 @@ function tick(dt){
  if(sec!==Math.ceil(left))hud();
  $('bar').style.transform='scaleX('+left/90+')';
  for(const p of pigs){
-  const step=p.v*(p.m?dt:dt+.05*finalSeconds)
+  const step=p.v*dt
   p.x+=step;p.phase+=Math.abs(step)*512
  }
  mammothTimer-=dt+.10*finalSeconds
