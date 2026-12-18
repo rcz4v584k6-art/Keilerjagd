@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Keilerjagd · Für PP</title><meta name="theme-color" content="#142f30"><meta name="apple-mobile-web-app-capable" content="yes">
 <style>
 *{box-sizing:border-box;touch-action:none;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
@@ -35,7 +35,7 @@ header{height:44px}footer{height:50px}#reload{min-height:41px}header small{displ
 <div id="mascot"></div><h1 id="title">Keilerjagd</h1>
 <div id="gift">Frohe Weihnachten, PP!</div>
 <p id="info">Tippe zum Schießen auf die Wildschweine.<br>Unten rechts lädst du nach.</p>
-<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.4</div>
+<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.4.1</div>
 </section></div></main>
 <footer><div id="rounds"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="gold" id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span id="loadText">Nachladen</span></button></footer>
 <script>
@@ -159,7 +159,28 @@ function finish(){
 }
 $('start').onclick=start;$('reload').onclick=reload;$('pause').onclick=pause;
 $('sound').onclick=()=>{mute=!mute;if(!mute)unlock();$('waves').setAttribute('d',mute?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14');$('sound').setAttribute('aria-label',mute?'Ton einschalten':'Ton ausschalten')};
-if(window.PointerEvent)field.onpointerdown=shoot;else{field.ontouchstart=e=>{e.preventDefault();const p=e.changedTouches[0];shoot({clientX:p.clientX,clientY:p.clientY,preventDefault(){}})};field.onmousedown=shoot}
+// Shoot on contact. Cancel native tap gestures separately, even with an empty magazine.
+const blockGesture=e=>{if(e.cancelable)e.preventDefault()};
+const captureTouch={capture:true,passive:false};
+const controls=new Map();
+document.addEventListener('touchstart',e=>{
+ const button=e.target.closest('button');
+ blockGesture(e);
+ for(const p of e.changedTouches){
+  if(button){controls.set(p.identifier,button);continue}
+  if(e.target===field&&!window.PointerEvent)shoot({clientX:p.clientX,clientY:p.clientY,preventDefault(){}});
+ }
+},captureTouch);
+document.addEventListener('touchend',e=>{
+ blockGesture(e);
+ for(const p of e.changedTouches){
+  const button=controls.get(p.identifier);controls.delete(p.identifier);
+  if(button&&!button.disabled&&button.contains(document.elementFromPoint(p.clientX,p.clientY)))button.click();
+ }
+},captureTouch);
+document.addEventListener('touchcancel',e=>{for(const p of e.changedTouches)controls.delete(p.identifier)},captureTouch);
+document.addEventListener('dblclick',blockGesture,captureTouch);
+if(window.PointerEvent)field.onpointerdown=shoot;else field.onmousedown=shoot;
 document.oncontextmenu=e=>e.preventDefault();
 document.onkeydown=e=>{if(e.repeat)return;if(e.key==='Escape')pause();if(e.key==='r'||e.code==='Space'){e.preventDefault();reload()}};
 document.onvisibilitychange=()=>{if(document.hidden)pause()};window.onpagehide=pause;window.onblur=pause;
