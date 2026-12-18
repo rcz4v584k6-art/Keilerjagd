@@ -27,6 +27,16 @@ section{width:min(94%,655px);padding:16px 12px 16px 31%;padding-left:min(32vw,22
 #mascot{position:absolute;width:30%;top:30%;left:3%}h1{font-size:clamp(27px,10vh,54px)}p,#gift{font-size:14px}#start{padding:7px 27px;font-size:18px}
 header{height:44px}footer{height:50px}#reload{min-height:41px}header small{display:inline;margin-right:8px}}
 @media(max-width:350px){#rounds{gap:3px}i{width:8px}#reload{padding:0 9px}#reload svg{display:none}}
+#levels{display:flex;width:96%;gap:5px}
+#levels button{flex:1;background:#24504b;border:2px solid transparent;border-radius:12px;padding:8px 1px;font-size:clamp(11px,3vw,16px)}
+#levels small{display:block;font-size:clamp(10px,2.7vw,13px);margin-top:4px;font-weight:500}
+#levels button[aria-pressed=true]{border-color:#ffbf44;color:#ffcf6a}
+#levels button:disabled{background:#102a2a;color:#c3d0c8;cursor:default}
+#home{color:#ffdc91;min-height:32px;text-decoration:underline}
+section{gap:clamp(6px,1.35vh,15px)}section:before{inset:18% 0 0}
+#mascot{width:min(42vw,20vh,170px)}
+@media(max-height:650px){section:before{inset:0}#mascot{display:none}section{padding:10px;gap:6px}h1{font-size:30px}p,#gift,#record{font-size:13px}#gift{padding:3px 12px}#start{padding:6px 24px;font-size:17px}}
+@media(max-height:400px){#panel{position:fixed;z-index:2}section{gap:4px}p{line-height:1.2}#levels button{padding:4px}#gift{display:none}}
 </style></head>
 <body class="menu">
 <header><div><small>Punkte</small><span id="score">0</span></div><div id="time">01:30</div><div><button id="sound" aria-label="Ton umschalten"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button></div><div id="bar"></div></header>
@@ -34,8 +44,10 @@ header{height:44px}footer{height:50px}#reload{min-height:41px}header small{displ
 <div id="panel"><section>
 <div id="mascot"></div><h1 id="title">Keilerjagd</h1>
 <div id="gift">Frohe Weihnachten, PP!</div>
-<p id="info">Tippe zum Schießen auf die Wildschweine.<br>Unten rechts lädst du nach.</p>
-<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.4.1</div>
+<p id="info">Wildschweine antippen · Mammuts schonen (−10)<br>90 Sekunden · 6 Schuss · Rechts nachladen<br>Letzte 30 Sekunden · mehr Tiere, Keiler +5 %</p>
+<div id="levels" role="group" aria-label="Level wählen"><button disabled>Winterwald</button><button disabled>Rote Schlucht</button><button disabled>Gletschertal</button></div>
+<button id="home" hidden>Zur Levelauswahl</button>
+<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.5.1</div>
 </section></div></main>
 <footer><div id="rounds"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="gold" id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span id="loadText">Nachladen</span></button></footer>
 <script>
@@ -45,6 +57,74 @@ const assets={"cover":"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAABRQAAAFoCAY
 const $=id=>document.getElementById(id),field=$('field'),g=field.getContext('2d',{alpha:false}),img={},masks={};
 let w,h,dpr,aspect,lanes=[],covers=[],pigs=[],effects=[],mode='menu',last,left,score,ammo,shots,hits,delay,spawn,best=0,mute=false,ctx,buffers={},loopID,ready=false;
 try{best=Number(localStorage.getItem('keilerBest'))||0}catch{}
+function poly(c,color,...p){c.fillStyle=color;c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath();c.fill()}
+function oval(c,color,x,y,a,b,r=0){c.fillStyle=color;c.beginPath();c.ellipse(x,y,a,b,r,0,Math.PI*2);c.fill()}
+function scene(canvas,i){
+const c=canvas.getContext('2d'),w=canvas.width,h=canvas.height
+const [sky,light,far,near,dark,soil,path]=[
+['#75bfc4','#ffe4a3','#7caaa0','#427971','#214e46','#86a755','#d5ba68'],
+['#db7152','#ffda7c','#dc8054','#b34e37','#672f32','#c67540','#f4ac62'],
+['#6177b2','#ffdfd4','#9badd3','#6487b1','#29486a','#b2d8e9','#eef7ff']][i]
+let seed=517,r=()=>((seed=seed*16807%2147483647)/2147483647)
+let g=c.createLinearGradient(0,0,0,h*.53);g.addColorStop(0,sky);g.addColorStop(1,light);c.fillStyle=g;c.fillRect(0,0,w,h)
+oval(c,'#fff2bd',w*.72,h*.21,h*.095,h*.095)
+for(let j=0;j<14;j++)oval(c,'#fff9de55',r()*w,(.1+r()*.26)*h,w*r()*.14,h*.008)
+for(let k=0;k<2;k++)for(let x=-w*.2;x<w;x+=w*.18){
+let y=h*(.12+r()*.22+k*.12),a=w*.22,col=k?near:far
+if(i===1){poly(c,col,x-a,h*.55,x-a*.51,y+h*.14,x-a*.4,y,x+a*.23,y,x+a*.34,y+h*.18,x+a,h*.55);poly(c,'#53283844',x,y,x+a*.23,y,x+a*.34,y+h*.18,x+a,h*.55,x-a*.18,h*.55)}
+else{poly(c,col,x-a,h*.54,x,y,x+a,h*.54);poly(c,'#18395533',x,y,x+a,h*.54,x-a*.3,h*.54);if(i===2){let t=(h*.54-y)*.34;poly(c,'#fff8ed',x,y,x+a*.34,y+t,x+a*.1,y+t*.65,x,y+t,x-a*.12,y+t*.74,x-a*.34,y+t)}}}
+c.fillStyle=soil;c.fillRect(0,h*.46,w,h*.54)
+for(let x=0;x<w;x+=h*.025){let t=h*(.04+r()*.11+.18*Math.pow(2*x/w-1,4)),y=h*(.47+r()*.04)
+if(i===1){oval(c,dark,x,y,t*.24,t*.13);continue}
+for(let j=0;j<3;j++){let v=y-t+j*t*.24,a=t*(.14+j*.04);poly(c,dark,x-a,v+t*.53,x,v,x+a,v+t*.53);if(i===2)poly(c,path,x-a*.55,v+t*.3,x,v,x+a*.55,v+t*.3)}}
+for(let y of [.57,.74,.92]){oval(c,path,w/2,h*y,w*.85,h*.063);for(let n=0;n<80;n++)oval(c,'#49362e20',w*r(),h*(y-.045+r()*.09),r()*h*.018,h*.0025)}
+for(let n=0;n<130;n++){let x=r()*w,y=h*([.5,.65,.83,1][n%4]+r()*.02);poly(c,near,x,y,x-5,y-r()*18,x+5,y-3,x+12,y-15,x+8,y)}
+}
+
+function makeMammoth(){
+ const sheet=img.mammoth=document.createElement('canvas')
+ sheet.width=1600;sheet.height=528
+ const c=sheet.getContext('2d'),fur='#914929',shade='#572d25'
+ for(let n=0;n<32;n++){
+  const step=Math.sin(n*Math.PI/16)
+  c.save();c.translate(n%8*200+86,Math.floor(n/8)*132+120)
+  for(let j of [-1,1])for(let f of [-1,1]){
+   c.save();c.translate(j*26,-39);c.rotate(step*j*f*.38)
+   c.fillStyle=f<0?shade:fur;c.fillRect(-9,0,18,39);c.fillStyle=shade;c.fillRect(-9,34,18,5);c.restore()
+  }
+  c.translate(0,step*2);oval(c,shade,-6,-58,54,46);oval(c,fur,-6,-64,51,40)
+  for(let x=-43;x<=20;x+=12)poly(c,fur,x,-46,x+5,-19,x+14,-44)
+  oval(c,fur,31,-79,31,34);oval(c,shade,7,-73,21,26,-.28);oval(c,'#bc6939',7,-73,18,23,-.28)
+  c.lineCap='round';c.lineWidth=15;c.strokeStyle=fur;c.beginPath();c.moveTo(52,-80);c.bezierCurveTo(68,-58,45,-8,76,-24+step*6);c.stroke()
+  c.lineWidth=6;c.strokeStyle='#ffedbe';c.beginPath();c.moveTo(42,-57);c.quadraticCurveTo(75,-28,84,-66);c.stroke()
+  oval(c,'#fff3d4',43,-81,5,5);oval(c,'#191a20',45,-81,3,3);c.restore()
+ }
+ masks.mammoth=c.getImageData(0,0,1600,528).data
+}
+const levels=['Winterwald','Rote Schlucht','Gletschertal'],goals=[1500,2000],records=[best,0,0]
+let level=0,mammothTimer=4
+for(let i=1;i<3;i++)try{records[i]=Number(localStorage.getItem('keilerBest'+i))||0}catch{}
+function available(i){return i===0||records[i-1]>=goals[i-1]&&available(i-1)}
+function choose(i){
+ if(!available(i)||mode!=='menu')return
+ level=i;best=records[i]
+ Array.from($('levels').children).forEach((b,j)=>{
+  b.disabled=!available(j);b.setAttribute('aria-pressed',j===i)
+  b.innerHTML=(j+1)+' · '+levels[j]+'<small>'+(b.disabled?'🔒 '+goals[j-1]+' in Level '+j:'Rekord '+records[j])+'</small>'
+  b.onclick=()=>choose(j)
+ })
+ $('record').textContent=goals[i]?'Ab '+goals[i]+' Punkten öffnet sich Level '+(i+2):'Letztes Revier · Schlag deinen Rekord!'
+}
+function home(){
+ cancelAnimationFrame(loopID);mode='menu';pigs=[];effects=[];document.body.className='menu'
+ $('title').textContent='Keilerjagd';$('info').innerHTML=rules;$('gift').hidden=false;$('levels').hidden=false;$('home').hidden=true
+ $('start').textContent='Spiel starten';choose(level);resize();last=performance.now();loopID=requestAnimationFrame(loop)
+}
+const rules=$('info').innerHTML
+$('home').onclick=home
+makeMammoth()
+for(let i=1;i<3;i++){let canvas=img['scene'+i]=document.createElement('canvas');canvas.width=1280;canvas.height=720;scene(canvas,i)}
+
 function unlock(){
  try{if(!ctx){
  ctx=new (window.AudioContext||window.webkitAudioContext)();
@@ -73,14 +153,15 @@ function paint(now){
  const tall=aspect<1.17;
  const sky=tall?.285:.508;
  const crop=Math.min(1280,Math.max(570,aspect*720));
- sprite('forest',(1280-crop)*.5,0,crop,382,0,0,w,h*sky+1);
- sprite('forest',0,382,1280,338,0,h*sky,w,h*(1-sky));
+ const terrain=level?'scene'+level:'forest',split=level?360:382
+ sprite(terrain,(1280-crop)*.5,0,crop,split,0,0,w,h*sky+1);
+ sprite(terrain,0,split,1280,720-split,0,h*sky,w,h*(1-sky));
  for(let k=0;k<3;k++){
  const {size,y}=lanes[k];
  for(const p of pigs)if(p.k===k){
  const n=frame(p);g.save();g.translate(p.x*w,y);g.scale(Math.sign(p.v)*size/200,size/200);
  g.fillStyle='#24160e50';g.beginPath();g.ellipse(0,-3,85,8,0,0,7);g.fill();
- sprite('boar',n%8*200,Math.floor(n/8)*132,200,132,-100,-120,200,132);g.restore()}
+ sprite(p.m?'mammoth':'boar',n%8*200,Math.floor(n/8)*132,200,132,-100,-120,200,132);g.restore()}
  for(const c of covers)if(c.k===k)sprite('cover',c.id%5*260,Math.floor(c.id/5)*180,260,180,c.x,c.y,260*c.z,180*c.z)
  }
  if(mode==='menu'){
@@ -88,7 +169,7 @@ function paint(now){
  }
  for(const e of effects){
  g.save();g.globalAlpha=Math.min(1,e.t*4);g.strokeStyle='#fff2ca';g.lineWidth=2;g.beginPath();g.arc(e.x,e.y,8+(e.max-e.t)*64,0,7);g.stroke();
- if(e.points){g.font='900 25px system-ui';g.textAlign='center';g.fillStyle='#ffcf57';g.lineWidth=4;g.strokeStyle='#173331';let y=e.y-13-65*(e.max-e.t);g.strokeText('+'+e.points,e.x,y);g.fillText('+'+e.points,e.x,y)}
+ if(e.points){g.font='900 25px system-ui';g.textAlign='center';g.fillStyle=e.points<0?'#ff8b6c':'#ffcf57';g.lineWidth=4;g.strokeStyle='#173331';let y=e.y-13-65*(e.max-e.t);g.strokeText((e.points>0?'+':'')+e.points,e.x,y);g.fillText((e.points>0?'+':'')+e.points,e.x,y)}
  g.restore()}
 }
 function mask(key,x,y){return masks[key][(Math.floor(y)*img[key].width+Math.floor(x))*4+3]}
@@ -101,40 +182,51 @@ function hit(x,y){
  for(let i=pigs.length-1;i>=0;i--){
  const p=pigs[i];if(p.k!==k)continue;
  let u=100+(x-p.x*w)*Math.sign(p.v)*200/a.size,v=120+(y-a.y)*200/a.size,n=frame(p);
- if(u>=0&&u<200&&v>=0&&v<132&&mask('boar',n%8*200+u,Math.floor(n/8)*132+v)>40){pigs.splice(i,1);return 30-k*10}
+ if(u>=0&&u<200&&v>=0&&v<132&&mask(p.m?'mammoth':'boar',n%8*200+u,Math.floor(n/8)*132+v)>40){pigs.splice(i,1);return p.m?-10:30-k*10}
  }}
  return 0
 }
 function shoot(e){
  if(mode!=='play'||delay>0||ammo===0||e.button>0)return;
  e.preventDefault();const r=field.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
- ammo--;shots++;play('shot');let points=hit(x,y);if(points){hits++;score+=points}
+ ammo--;shots++;play('shot');let points=hit(x,y);if(points){if(points>0)hits++;score+=points}
  const t=points?.52:.16;effects.push({x,y,points,t,max:t});hud()
 }
 function reload(){if(mode!=='play'||delay>0||ammo===6)return;delay=.82;play('reload');hud()}
 function hud(){
  const sec=Math.ceil(left);
- $('score').textContent=score;$('time').textContent='0'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');$('time').style.color=sec<=10?'#ff8b6c':'';
+ $('score').textContent=score;$('time').textContent='0'+Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0');$('time').style.color=sec<=10?'#ff8b6c':sec<=30?'#ffcb60':'';
  $('loadText').textContent=delay>0?'Lädt …':ammo?'Nachladen':'Leer! Nachladen';
  $('reload').disabled=delay>0;
  Array.from($('rounds').children).forEach((el,i)=>el.classList.toggle('spent',i>=ammo))
 }
 function add(k,x){
- let v=(160+Math.random()*95+30*k)*(1+(90-left)*.006)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
+ // Freeze the normal difficulty ramp before applying the final 5% boost.
+ let v=(160+Math.random()*95+30*k)*(1+Math.min(60,90-left)*.006)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
  pigs.push({k,x:x===undefined?(v>0?-.2:1.2):x,v,phase:0})
 }
 function tick(dt){
+ const finalSeconds=Math.min(dt,Math.max(0,30-left+dt));
  const sec=Math.ceil(left);left=Math.max(0,left-dt);
  if(left===0){finish();return}
  if(delay>0){delay=Math.max(0,delay-dt);if(!delay){ammo=6;hud()}}
  if(sec!==Math.ceil(left))hud();
  $('bar').style.transform='scaleX('+left/90+')';
- for(const p of pigs){p.x+=p.v*dt;p.phase+=Math.abs(p.v)*512*dt}
+ for(const p of pigs){
+  const step=p.v*(p.m?dt:dt+.05*finalSeconds)
+  p.x+=step;p.phase+=Math.abs(step)*512
+ }
+ mammothTimer-=dt+.10*finalSeconds
+ if(mammothTimer<=0){
+  const v=Math.random()<.5?-.18:.18
+  pigs.push({m:true,k:Math.floor(Math.random()*3),v,x:v>0?-.2:1.2,phase:0})
+  mammothTimer=6+Math.random()*4
+ }
  pigs=pigs.filter(p=>p.x>-.22&&p.x<1.22);
- spawn-=dt;
- if(spawn<=0||!pigs.length){
+ spawn-=dt+.06*finalSeconds;
+ if(spawn<=0||!pigs.some(p=>!p.m)){
  spawn=.54+left*.006;let k=Math.floor(Math.random()*3);
- for(let i=0;i<3;i++,k=(k+1)%3)if(!pigs.some(p=>p.k===k&&(p.x<.19||p.x>.81))){add(k);break}}
+ for(let i=0;i<3;i++,k=(k+1)%3)if(!pigs.some(p=>!p.m&&p.k===k&&(p.x<.19||p.x>.81))){add(k);break}}
  effects=effects.filter(e=>(e.t-=dt)>0)
 }
 function loop(t){
@@ -145,17 +237,18 @@ function loop(t){
 function start(){
  if(!ready||mode==='play')return;unlock();cancelAnimationFrame(loopID);
  if(mode!=='pause'){
- left=90;ammo=6;hits=shots=delay=score=0;spawn=.85;pigs=[];effects=[];
+ mammothTimer=4;left=90;ammo=6;hits=shots=delay=score=0;spawn=.85;pigs=[];effects=[];
  [.31,.52,.755].forEach((x,k)=>add(k,x))}
  mode='play';document.body.className='';$('panel').hidden=true;resize();hud();last=performance.now();loopID=requestAnimationFrame(loop)
 }
 function panel(title,info,button){
- $('title').textContent=title;$('gift').hidden=true;$('info').textContent=info;$('start').textContent=button;$('record').textContent='Rekord auf diesem Gerät · '+best;$('panel').hidden=false
+ $('levels').hidden=true;$('home').hidden=false;$('title').textContent=title;$('gift').hidden=true;$('info').textContent=info;$('start').textContent=button;$('record').textContent='Rekord auf diesem Gerät · '+best;$('panel').hidden=false
 }
 function pause(){if(mode!=='play')return;mode='pause';cancelAnimationFrame(loopID);panel('Pause',score+' Punkte · '+Math.ceil(left)+' Sekunden übrig','Weiterspielen')}
 function finish(){
- mode='end';const record=score>best;if(record){best=score;try{localStorage.setItem('keilerBest',String(best))}catch{}}
- panel(score+' Punkte',(record?'Neuer Rekord! ':'')+hits+' Treffer bei '+shots+' Schüssen','Noch mal')
+ mode='end';const record=score>best,opened=goals[level]&&best<goals[level]&&score>=goals[level]
+ if(record){records[level]=best=score;try{localStorage.setItem('keilerBest'+(level||''),String(best))}catch{}}
+ panel(score+' Punkte',(opened?levels[level+1]+' freigeschaltet! ':record?'Neuer Rekord! ':'')+hits+' Treffer bei '+shots+' Schüssen','Noch mal')
 }
 $('start').onclick=start;$('reload').onclick=reload;$('pause').onclick=pause;
 $('sound').onclick=()=>{mute=!mute;if(!mute)unlock();$('waves').setAttribute('d',mute?'M16 9l6 6m0-6-6 6':'M16 8q4 4 0 8m3-11q7 7 0 14');$('sound').setAttribute('aria-label',mute?'Ton einschalten':'Ton ausschalten')};
@@ -192,6 +285,6 @@ Promise.all(['forest','boar','cover'].map(key=>new Promise((resolve,reject)=>{
  const c=document.createElement('canvas');c.width=a.width;c.height=a.height;
  const d=c.getContext('2d');d.drawImage(a,0,0);masks[key]=d.getImageData(0,0,c.width,c.height).data}
  resolve()};a.onerror=reject;a.src=assets[key]
-}))).then(()=>{ready=true;resize();$('start').disabled=false;$('start').textContent='Spiel starten';if(best)$('record').textContent='Rekord auf diesem Gerät · '+best;last=performance.now();loopID=requestAnimationFrame(loop)}).catch(()=>{$('start').textContent='Bitte neu laden'})
+}))).then(()=>{ready=true;resize();$('start').disabled=false;$('start').textContent='Spiel starten';choose(0);last=performance.now();loopID=requestAnimationFrame(loop)}).catch(()=>{$('start').textContent='Bitte neu laden'})
 </script></body></html>
 
