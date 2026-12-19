@@ -43,9 +43,20 @@ section{gap:clamp(6px,1.35vh,15px)}section:before{inset:18% 0 0}
 #panel.result #home{order:2}
 #panel.result #record{order:3}
 @media(max-height:520px){#panel.result{position:fixed;z-index:2}#panel.result section{gap:4px;padding:8px}#panel.result h1{font-size:23px}#cup{width:52px}#panel.result #record{display:none}}
+
+#credits{display:none}
+body.menu #credits{display:flex;position:absolute;inset:auto 0 0;justify-content:space-between;padding:12px 12px 7px;padding-left:calc(12px + env(safe-area-inset-left));padding-right:calc(12px + env(safe-area-inset-right));padding-bottom:calc(7px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#071f23a6);color:#fff4d4;font:500 10px/1.2 system-ui;text-shadow:0 1px 3px #00191a;z-index:3;pointer-events:none}
+body.menu #panel{padding-bottom:20px}
+header .actions{display:flex;align-items:center}
+#abort{font:650 12px system-ui;color:#ffcfb8;padding:0 5px}
+#abort span{border:1px solid #ffb99c73;border-radius:8px;padding:5px 7px}
+#abort:hover span{background:#713833}
+body:has(#panel:not([hidden])) #abort{visibility:hidden}
+@media(max-width:540px){#time{position:static;transform:none}header{font-size:clamp(17px,5vw,24px);padding:0 2vw}header small{display:block;font-size:10px}#abort{padding:0 2px}#abort span{padding:5px}}
+@media(max-height:350px){body.menu #panel{padding-bottom:15px}body.menu #credits{padding-bottom:3px;font-size:9px}body.menu section{gap:2px;padding:4px}body.menu h1{font-size:23px}}
 </style></head>
 <body class="menu">
-<header><div><small>Punkte</small><span id="score">0</span></div><div id="time">01:30</div><div><button id="sound" aria-label="Ton umschalten"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button></div><div id="bar"></div></header>
+<header><div><small>Punkte</small><span id="score">0</span></div><div id="time">01:30</div><div class="actions"><button id="sound" aria-label="Ton umschalten"><svg viewBox="0 0 24 24"><path d="M3 9h4l5-5v16l-5-5H3z"/><path id="waves" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg></button><button id="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path stroke-width="4" d="M8 5v14m8-14v14"/></svg></button><button id="abort" aria-label="Runde abbrechen"><span>Abbruch</span></button></div><div id="bar"></div></header>
 <main><canvas id="field" aria-label="Spielfeld"></canvas>
 <div id="panel"><section>
 <div id="reward" hidden><svg id="cup" viewBox="0 0 120 126" role="img" aria-label="Goldener Meisterpokal">
@@ -60,8 +71,9 @@ section{gap:clamp(6px,1.35vh,15px)}section:before{inset:18% 0 0}
 <p id="info">Wildschweine antippen · Mammuts schonen (−10)<br>90 Sekunden · 6 Schuss · Rechts nachladen</p>
 <div id="levels" role="group" aria-label="Level wählen"><button disabled>Winterwald</button><button disabled>Rote Schlucht</button><button disabled>Gletscherwelt</button></div>
 <button id="home" hidden>Zur Levelauswahl</button>
-<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss · v1.7.0</div>
+<button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss</div>
 </section></div></main>
+<div id="credits"><span>© MW Entertainment</span><span>v1.7.1</span></div>
 <footer><div id="rounds"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="gold" id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span id="loadText">Nachladen</span></button></footer>
 <script>
 'use strict';
@@ -292,11 +304,12 @@ function loop(t){
 }
 function start(){
  if(!ready||mode==='play')return;unlock();cancelAnimationFrame(loopID);
+ resultStyle(false)
  if(mode!=='pause'){
- resultStyle(false);yetiTimer=7+Math.random()*4
+ yetiTimer=7+Math.random()*4
  mammothTimer=4;left=90;ammo=6;hits=shots=delay=score=0;spawn=.85;pigs=[];effects=[];
  [.31,.52,.755].forEach((x,k)=>add(k,x))}
- mode='play';document.body.className='';$('panel').hidden=true;resize();hud();last=performance.now();loopID=requestAnimationFrame(loop)
+ mode='play';$('bar').style.transform='scaleX('+left/90+')';document.body.className='';$('panel').hidden=true;resize();hud();last=performance.now();loopID=requestAnimationFrame(loop)
 }
 function resultStyle(active,won=false){
  $('panel').classList.toggle('result',active)
@@ -305,6 +318,13 @@ function resultStyle(active,won=false){
 }
 function panel(title,info,button){
  $('levels').hidden=true;$('home').hidden=false;$('title').textContent=title;$('gift').hidden=true;$('info').textContent=info;$('start').textContent=button;$('record').textContent='Rekord auf diesem Gerät · '+best;$('panel').hidden=false
+}
+$('abort').onclick=()=>{
+ if(mode!=='play')return
+ pause()
+ resultStyle(true)
+ panel('Runde abbrechen?','Die Punkte dieser Runde werden nicht gespeichert.','Weiterspielen')
+ $('home').textContent='Abbrechen und zum Hauptmenü'
 }
 function pause(){if(mode!=='play')return;mode='pause';cancelAnimationFrame(loopID);panel('Pause',score+' Punkte · '+Math.ceil(left)+' Sekunden übrig','Weiterspielen')}
 function finish(){
