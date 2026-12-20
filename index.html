@@ -73,7 +73,7 @@ body:has(#panel:not([hidden])) #abort{visibility:hidden}
 <button id="home" hidden>Zur Levelauswahl</button>
 <button id="start" class="gold" disabled>Lädt …</button><div id="record">90 Sekunden · 6 Schuss</div>
 </section></div></main>
-<div id="credits"><span>© MW Entertainment</span><span>v1.8.0</span></div>
+<div id="credits"><span>© MW Entertainment</span><span>v1.9.0</span></div>
 <footer><div id="rounds"><i></i><i></i><i></i><i></i><i></i><i></i></div><button class="gold" id="reload"><svg viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-2 8M20 4v6h-6"/></svg><span id="loadText">Nachladen</span></button></footer>
 <script>
 'use strict';
@@ -153,7 +153,30 @@ function makeYeti(){
  }
  masks.yeti=c.getImageData(0,0,1600,528).data
 }
-const animalKey=p=>p.yeti?'yeti':p.m?'mammoth':'boar'
+const animalKey=p=>p.yeti?'yeti':p.m?'mammoth':p.gold?'gold':'boar'
+let goldAt=null
+function makeGold(){
+ const source=img.boar, canvas=img.gold=document.createElement('canvas')
+ canvas.width=source.width;canvas.height=source.height
+ const c=canvas.getContext('2d')
+ c.drawImage(source,0,0)
+ const pixels=c.getImageData(0,0,canvas.width,canvas.height),data=pixels.data
+ const ramp=[[0,41,20,7],[32,114,52,4],[68,211,113,0],[108,255,191,10],[155,255,228,76],[207,255,248,184],[255,255,255,245]]
+ for(let i=0;i<data.length;i+=4){
+  if(!data[i+3])continue
+  const lum=(data[i]*3+data[i+1]*6+data[i+2])/10
+  let j=1;while(lum>ramp[j][0])j++
+  const a=ramp[j-1],b=ramp[j],t=(lum-a[0])/(b[0]-a[0])
+  for(let k=0;k<3;k++)data[i+k]=a[k+1]+t*(b[k+1]-a[k+1])
+ }
+ c.putImageData(pixels,0,0);masks.gold=masks.boar
+}
+function glint(now){
+ for(const [x,y,phase] of [[-58,-107,0],[7,-116,2],[60,-88,4]]){
+  const r=8+6*Math.sin(now*.009+phase)
+  poly(g,'#fffbd5',x,y-r,x+r*.23,y-r*.22,x+r*.78,y,x+r*.23,y+r*.22,x,y+r,x-r*.23,y+r*.22,x-r*.78,y,x-r*.23,y-r*.22)
+ }
+}
 const levels=['Winterwald','Rote Schlucht','Gletscherwelt'],goals=[1500,1750],records=[best,0,0]
 const trophyGoal=1750, turnChance=.15
 let yetiTimer=0
@@ -218,7 +241,8 @@ function paint(now){
  for(const p of pigs)if(p.k===k){
  const n=frame(p);g.save();g.translate(p.x*w,y);g.scale(Math.sign(p.v)*size/200,size/200);
  g.fillStyle='#24160e50';g.beginPath();g.ellipse(0,-3,85,8,0,0,7);g.fill();
- sprite(animalKey(p),n%8*200,Math.floor(n/8)*132,200,132,-100,-120,200,132);g.restore()}
+ if(p.gold){g.shadowColor="#ffce21";g.shadowBlur=9*dpr}
+ sprite(animalKey(p),n%8*200,Math.floor(n/8)*132,200,132,-100,-120,200,132);if(p.gold)glint(now);g.restore()}
  for(const c of covers)if(c.k===k)sprite('cover',c.id%5*260,Math.floor(c.id/5)*180,260,180,c.x,c.y,260*c.z,180*c.z)
  }
  if(mode==='menu'){
@@ -241,7 +265,7 @@ function hit(x,y){
  let u=100+(x-p.x*w)*Math.sign(p.v)*200/a.size,v=120+(y-a.y)*200/a.size,n=frame(p);
  if(u>=0&&u<200&&v>=0&&v<132&&mask(animalKey(p),n%8*200+u,Math.floor(n/8)*132+v)>40){
   if(p.yeti)return 'yeti'
-  pigs.splice(i,1);return p.m?-10:30-k*10}
+  pigs.splice(i,1);return p.gold?100:p.m?-10:30-k*10}
  }}
  return 0
 }
@@ -265,9 +289,9 @@ function hud(){
  $('reload').disabled=delay>0;
  Array.from($('rounds').children).forEach((el,i)=>el.classList.toggle('spent',i>=ammo))
 }
-function add(k,x){
- const v=(160+Math.random()*95+30*k)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
- pigs.push({k,x:x===undefined?(v>0?-.2:1.2):x,v,phase:0})
+function add(k,x,gold=false){
+ const v=(gold?1.15:1)*(160+Math.random()*95+30*k)*1.1*speedBoost/1280*(Math.random()<.5?-1:1);
+ pigs.push({k,gold,x:x===undefined?(v>0?-.2:1.2):x,v,phase:0})
 }
 function tick(dt){
  const finalSeconds=Math.min(dt,Math.max(0,30-left+dt));
@@ -289,6 +313,10 @@ function tick(dt){
     p.x=1-p.x
    }
   }
+ }
+ if(goldAt!==null && left<=goldAt){
+  goldAt=null
+  add(Math.floor(Math.random()*3),undefined,true)
  }
  mammothTimer-=dt+.10*finalSeconds
  if(mammothTimer<=0){
@@ -317,6 +345,7 @@ function start(){
  if(!ready||mode==='play')return;unlock();cancelAnimationFrame(loopID);
  resultStyle(false)
  if(mode!=='pause'){
+ goldAt=Math.random()<.5?12+Math.random()*68:null
  yetiTimer=7+Math.random()*4
  mammothTimer=4;left=90;ammo=6;hits=shots=delay=score=0;spawn=.85;pigs=[];effects=[];
  [.31,.52,.755].forEach((x,k)=>add(k,x))}
@@ -392,7 +421,7 @@ Promise.all(['forest','boar','cover'].map(key=>new Promise((resolve,reject)=>{
  const c=document.createElement('canvas');c.width=a.width;c.height=a.height;
  const d=c.getContext('2d');d.drawImage(a,0,0);masks[key]=d.getImageData(0,0,c.width,c.height).data}
  resolve()};a.onerror=reject;a.src=assets[key]
-}))).then(()=>{ready=true;resize();$('start').disabled=false;$('start').textContent='Spiel starten';choose(0);last=performance.now();loopID=requestAnimationFrame(loop)}).catch(()=>{$('start').textContent='Bitte neu laden'})
+}))).then(()=>{makeGold();ready=true;resize();$('start').disabled=false;$('start').textContent='Spiel starten';choose(0);last=performance.now();loopID=requestAnimationFrame(loop)}).catch(()=>{$('start').textContent='Bitte neu laden'})
 // Keilerjagd 1.7 – Reviere und Vogelflug
 ;(()=>{
  const layouts=[
